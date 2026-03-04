@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fortress Budget</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-color: #333;
+            --primary: #2563eb;
+            --secondary: #10b981;
+            --danger: #ef4444;
+            --border: #ddd;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #e0e0e0;
+            --primary: #3b82f6;
+            --border: #333;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; transition: background 0.3s, color 0.3s; }
+        body { background-color: var(--bg-color); color: var(--text-color); padding-bottom: 40px; }
+        .container { max-width: 500px; margin: 0 auto; padding: 20px; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        .btn-theme { background: var(--primary); color: white; border: none; padding: 8px 15px; border-radius: 20px; cursor: pointer; font-size: 0.8rem; }
+        .card { background: var(--card-bg); padding: 20px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 20px; border: 1px solid var(--border); }
+        h2 { font-size: 1.1rem; margin-bottom: 15px; }
+        input, select, textarea { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-color); font-size: 16px; }
+        .btn-add { width: 100%; background: var(--secondary); color: white; border: none; padding: 14px; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .calc-screen { grid-column: span 4; background: #000; color: #0f0; text-align: right; padding: 15px; font-family: monospace; font-size: 1.5rem; margin-bottom: 10px; border-radius: 8px; min-height: 50px; }
+        .btn-calc { padding: 15px; background: var(--border); border: none; border-radius: 8px; cursor: pointer; color: var(--text-color); font-weight: bold; }
+        .item-lista { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+        .valor-entrada { color: var(--secondary); font-weight: bold; }
+        .valor-saida { color: var(--danger); font-weight: bold; }
+        .btn-del { background: none; border: none; color: var(--danger); cursor: pointer; margin-left: 10px; font-weight: bold; }
+        footer { text-align: center; padding: 30px; font-size: 0.8rem; opacity: 0.7; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Fortress Budget</h1>
+        <button class="btn-theme" id="themeToggle">🌓 Alternar Tema</button>
+    </header>
+
+    <div class="card">
+        <h2>Gráfico de Gastos</h2>
+        <canvas id="meuGrafico"></canvas>
+    </div>
+
+    <div class="card">
+        <h2>Nova Transação</h2>
+        <input type="text" id="desc" placeholder="Descrição (ex: Supermercado)">
+        <input type="number" id="valor" placeholder="Valor R$">
+        <select id="tipo">
+            <option value="Entrada">Entrada (Capital)</option>
+            <option value="Comida">Comida</option>
+            <option value="Luz">Luz</option>
+            <option value="Água">Água</option>
+            <option value="Gás">Gás</option>
+            <option value="Internet">Internet</option>
+            <option value="Lazer">Lazer</option>
+            <option value="Comércio">Comércio</option>
+        </select>
+        <button class="btn-add" id="btnAdd">Adicionar ao Cofre</button>
+    </div>
+
+    <div class="card">
+        <h2>Calculadora Iron</h2>
+        <div class="calc-screen" id="display">0</div>
+        <div class="calc-grid">
+            <button class="btn-calc" onclick="limparCalc()">C</button>
+            <button class="btn-calc" onclick="press('/')">/</button>
+            <button class="btn-calc" onclick="press('*')">x</button>
+            <button class="btn-calc" onclick="press('-')">-</button>
+            <button class="btn-calc" onclick="press('7')">7</button>
+            <button class="btn-calc" onclick="press('8')">8</button>
+            <button class="btn-calc" onclick="press('9')">9</button>
+            <button class="btn-calc" onclick="press('+')">+</button>
+            <button class="btn-calc" onclick="press('4')">4</button>
+            <button class="btn-calc" onclick="press('5')">5</button>
+            <button class="btn-calc" onclick="press('6')">6</button>
+            <button class="btn-calc" onclick="calcular()">=</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Bloco de Notas</h2>
+        <textarea id="notas" rows="5" placeholder="Suas anotações financeiras ficam salvas aqui..."></textarea>
+    </div>
+
+    <div class="card">
+        <h2>Histórico de Fluxo</h2>
+        <div id="listaTransacoes"></div>
+    </div>
+
+    <footer>
+        Fortress Budget &copy; 2024<br>
+        <strong>Marca: Iron Stark</strong>
+    </footer>
+</div>
+
+<script>
+    // Seletores e Variáveis de Estado
+    const listaHtml = document.getElementById('listaTransacoes');
+    const notasHtml = document.getElementById('notas');
+    const themeBtn = document.getElementById('themeToggle');
+    let meuGrafico;
+
+    // --- LOGICA DE LOCAL STORAGE ---
+
+    // 1. Carregar Dados Iniciais
+    let transacoes = JSON.parse(localStorage.getItem('fortress_data')) || [];
+    let temaSalvo = localStorage.getItem('fortress_theme') || 'light';
+    
+    // Aplicar tema salvo
+    document.documentElement.setAttribute('data-theme', temaSalvo);
+
+    // Carregar notas salvas
+    notasHtml.value = localStorage.getItem('fortress_notes') || "";
+
+    // 2. Salvar Notas ao digitar
+    notasHtml.addEventListener('input', () => {
+        localStorage.setItem('fortress_notes', notasHtml.value);
+    });
+
+    // 3. Alternar e Salvar Tema
+    themeBtn.addEventListener('click', () => {
+        const currentTheme = document.documentElement.getAttribute('data-theme');
+        const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', newTheme);
+        localStorage.setItem('fortress_theme', newTheme);
+        atualizarInterface(); // Re-renderiza gráfico para ajustar cores
+    });
+
+    // --- FUNÇÕES DO APP ---
+
+    document.getElementById('btnAdd').addEventListener('click', () => {
+        const desc = document.getElementById('desc').value;
+        const valor = parseFloat(document.getElementById('valor').value);
+        const tipo = document.getElementById('tipo').value;
+
+        if(!desc || isNaN(valor)) return alert("Por favor, preencha a descrição e o valor.");
+
+        const novaTransacao = { id: Date.now(), desc, valor, tipo };
+        transacoes.push(novaTransacao);
+        
+        // Salvar lista no LocalStorage
+        localStorage.setItem('fortress_data', JSON.stringify(transacoes));
+        
+        document.getElementById('desc').value = "";
+        document.getElementById('valor').value = "";
+        atualizarInterface();
+    });
+
+    function removerItem(id) {
+        transacoes = transacoes.filter(t => t.id !== id);
+        localStorage.setItem('fortress_data', JSON.stringify(transacoes));
+        atualizarInterface();
+    }
+
+    function atualizarInterface() {
+        listaHtml.innerHTML = "";
+        let categorias = {};
+
+        transacoes.forEach(t => {
+            const isEntrada = t.tipo === 'Entrada';
+            if(!isEntrada) {
+                categorias[t.tipo] = (categorias[t.tipo] || 0) + t.valor;
+            }
+
+            listaHtml.innerHTML += `
+                <div class="item-lista">
+                    <div>
+                        <strong>${t.desc}</strong><br>
+                        <small>${t.tipo}</small>
+                    </div>
+                    <div>
+                        <span class="${isEntrada ? 'valor-entrada' : 'valor-saida'}">
+                            ${isEntrada ? '+' : '-'} R$ ${t.valor.toFixed(2)}
+                        </span>
+                        <button class="btn-del" onclick="removerItem(${t.id})">&times;</button>
+                    </div>
+                </div>
+            `;
+        });
+
+        atualizarGrafico(categorias);
+    }
+
+    function atualizarGrafico(dados) {
+        const ctx = document.getElementById('meuGrafico').getContext('2d');
+        if(meuGrafico) meuGrafico.destroy();
+
+        const corTexto = getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim();
+
+        meuGrafico = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: Object.keys(dados),
+                datasets: [{
+                    data: Object.values(dados),
+                    backgroundColor: ['#ef4444', '#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#ec4899', '#64748b'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                plugins: {
+                    legend: { 
+                        position: 'bottom', 
+                        labels: { color: corTexto, font: { size: 12 } } 
+                    }
+                }
+            }
+        });
+    }
+
+    // Calculadora
+    let expressao = "";
+    function press(v) { expressao += v; document.getElementById('display').innerText = expressao; }
+    function limparCalc() { expressao = ""; document.getElementById('display').innerText = "0"; }
+    function calcular() {
+        try { 
+            expressao = eval(expressao).toString(); 
+            document.getElementById('display').innerText = expressao; 
+        } catch { 
+            document.getElementById('display').innerText = "Erro"; 
+            expressao = ""; 
+        }
+    }
+
+    // Iniciar
+    atualizarInterface();
+</script>
+
+</body>
+</html>
